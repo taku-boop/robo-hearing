@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ヒアリング読取 | Cross Effect</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --accent: #e8441a; --dark: #111; --blue: #2563eb; --gray: #9ca3af;
+  --bg: #f2f2f7; --card: #fff; --border: #d1d5db; --text: #111; --sub: #6b7280;
+}
+body { font-family: -apple-system,'Hiragino Sans','Yu Gothic',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding-bottom:80px; }
+
+.hdr { background:var(--dark); color:#fff; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100; box-shadow:0 2px 8px rgba(0,0,0,.3); }
+.hdr .brand { font-size:10px; color:#888; letter-spacing:.1em; }
+.hdr h1 { font-size:16px; font-weight:700; }
+.main { padding:16px; max-width:500px; margin:0 auto; }
+
+.card { background:var(--card); border-radius:14px; padding:18px; margin-bottom:14px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+.card-lbl { font-size:11px; font-weight:700; color:var(--sub); text-transform:uppercase; letter-spacing:.07em; margin-bottom:14px; }
+
+.upload-zone { border:2px dashed #ccc; border-radius:10px; padding:32px 20px; text-align:center; background:#fafafa; position:relative; cursor:pointer; }
+.upload-zone:active { border-color:var(--accent); background:#fff5f3; }
+.upload-zone input[type="file"] { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; font-size:16px; }
+.upload-icon { font-size:44px; display:block; margin-bottom:10px; pointer-events:none; }
+.upload-main { font-size:16px; font-weight:700; color:var(--dark); margin-bottom:4px; pointer-events:none; }
+.upload-sub { font-size:13px; color:var(--sub); line-height:1.6; pointer-events:none; }
+
+.camera-btn { display:block; width:100%; margin-top:12px; padding:14px; background:#fff; border:2px solid var(--border); border-radius:10px; font-size:15px; font-weight:700; color:var(--dark); cursor:pointer; font-family:inherit; -webkit-appearance:none; position:relative; text-align:center; }
+.camera-btn input[type="file"] { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; font-size:16px; }
+
+.preview-wrap { display:none; position:relative; }
+.preview-wrap img { width:100%; border-radius:10px; display:block; }
+.preview-clear { position:absolute; top:10px; right:10px; background:rgba(0,0,0,.7); color:#fff; border:none; width:36px; height:36px; border-radius:50%; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+
+.btn { display:block; width:100%; padding:17px; border:none; border-radius:12px; font-size:16px; font-weight:700; cursor:pointer; text-align:center; font-family:inherit; -webkit-appearance:none; letter-spacing:.02em; }
+.btn:active { filter:brightness(.9); }
+.btn:disabled { opacity:.4; pointer-events:none; }
+.btn-accent { background:var(--accent); color:#fff; }
+.btn-blue   { background:var(--blue); color:#fff; margin-top:10px; }
+.btn-green  { background:#16a34a; color:#fff; margin-bottom:10px; }
+.btn-outline { background:#fff; color:var(--dark); border:2px solid var(--border); font-size:14px; padding:13px; }
+.btn-manual { background:#fff; color:var(--accent); border:2px solid var(--accent); margin-top:10px; font-size:15px; padding:14px; }
+
+.status { display:none; padding:14px 16px; border-radius:12px; font-size:14px; margin-bottom:14px; align-items:center; gap:12px; line-height:1.5; }
+.status.loading { display:flex; background:#eff6ff; color:#1d4ed8; }
+.status.success { display:flex; background:#f0fdf4; color:#166534; }
+.status.error   { display:flex; background:#fff5f5; color:#b91c1c; }
+.spinner { width:22px; height:22px; flex-shrink:0; border:3px solid currentColor; border-top-color:transparent; border-radius:50%; animation:spin .7s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+.field { margin-bottom:14px; }
+.field label { display:block; font-size:12px; font-weight:700; color:var(--sub); margin-bottom:6px; }
+.field input[type="text"],
+.field input[type="email"],
+.field input[type="tel"],
+.field input[type="date"],
+.field textarea { width:100%; padding:12px 14px; border:1.5px solid var(--border); border-radius:10px; font-size:15px; font-family:inherit; color:var(--text); background:#fff; -webkit-appearance:none; }
+.field input[type="date"] { font-size:15px; }
+.field textarea { resize:vertical; min-height:70px; }
+.field input:focus, .field textarea:focus { outline:none; border-color:var(--accent); }
+
+.cb-group { display:flex; flex-wrap:wrap; gap:8px; }
+.cb-item { display:flex; align-items:center; gap:7px; background:#f8f8f8; border:1.5px solid var(--border); border-radius:8px; padding:9px 13px; cursor:pointer; font-size:14px; font-weight:600; transition:all .15s; }
+.cb-item:has(input:checked) { background:#fff4f2; border-color:var(--accent); color:var(--accent); }
+.cb-item input { display:none; }
+
+.rank-group { display:flex; gap:10px; }
+.rank-item { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:14px; border:2px solid var(--border); border-radius:12px; cursor:pointer; font-size:18px; font-weight:800; transition:all .15s; }
+.rank-item:has(input:checked) { border-color:var(--accent); background:#fff4f2; color:var(--accent); }
+.rank-item input { display:none; }
+
+.section-title { font-size:13px; font-weight:800; color:var(--sub); margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+
+.api-row { display:flex; gap:8px; align-items:center; }
+.api-row input { flex:1; padding:11px 13px; border:1.5px solid var(--border); border-radius:10px; font-size:13px; font-family:monospace; }
+.api-row button { padding:11px 14px; background:var(--dark); color:#fff; border:none; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+
+.summary-box { background:#f8faff; border:1.5px solid #bfdbfe; border-radius:10px; padding:14px; font-size:13px; line-height:1.7; color:#1e3a5f; white-space:pre-wrap; word-break:break-word; min-height:60px; }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div>
+    <div class="brand">CROSS EFFECT</div>
+    <h1>ヒアリングシート</h1>
+  </div>
+  <div style="font-size:11px;color:#888;">ロボネクスト</div>
+</div>
+
+<div class="main">
+
+  <!-- API KEY -->
+  <div class="card">
+    <div class="card-lbl">Gemini API Key</div>
+    <div class="api-row">
+      <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off">
+      <button onclick="saveKey()">保存</button>
+    </div>
+    <div id="keyStatus" style="font-size:12px;color:var(--sub);margin-top:8px;"></div>
+  </div>
+
+  <!-- 画像読取 -->
+  <div class="card">
+    <div class="card-lbl">名刺・シートを撮影／選択</div>
+    <div class="upload-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="image/*" onchange="handleFile(this.files[0])">
+      <span class="upload-icon">📄</span>
+      <div class="upload-main">ファイルを選択 / ドロップ</div>
+      <div class="upload-sub">JPG・PNG・HEIC 対応</div>
+    </div>
+    <label class="camera-btn">
+      📷 カメラで撮影
+      <input type="file" accept="image/*" capture="environment" onchange="handleFile(this.files[0])">
+    </label>
+    <div class="preview-wrap" id="previewWrap" style="margin-top:12px;">
+      <img id="previewImg" src="" alt="preview">
+      <button class="preview-clear" onclick="clearImage()">✕</button>
+    </div>
+  </div>
+
+  <!-- ステータス -->
+  <div class="status" id="statusBox">
+    <div class="spinner" id="statusSpinner"></div>
+    <span id="statusMsg"></span>
+  </div>
+
+  <!-- 読取ボタン -->
+  <button class="btn btn-accent" id="readBtn" disabled onclick="readImage()">🤖 AIで読み取る</button>
+  <button class="btn btn-manual" onclick="toggleManual()">✏️ 手入力モード</button>
+
+  <!-- 基本情報 -->
+  <div class="card" id="formSection" style="display:none; margin-top:14px;">
+    <div class="card-lbl">基本情報</div>
+
+    <div class="field">
+      <label>日付</label>
+      <input type="date" id="f_date" onchange="persist()">
+    </div>
+
+    <div class="field">
+      <label>対応者</label>
+      <div class="cb-group" id="staffGroup">
+        <label class="cb-item"><input type="checkbox" name="f_staff" value="秋元"><span>秋元</span></label>
+        <label class="cb-item"><input type="checkbox" name="f_staff" value="山田"><span>山田</span></label>
+        <label class="cb-item"><input type="checkbox" name="f_staff" value="今堀"><span>今堀</span></label>
+        <label class="cb-item"><input type="checkbox" name="f_staff" value="坂"><span>坂</span></label>
+        <label class="cb-item"><input type="checkbox" name="f_staff" value="寺嶋"><span>寺嶋</span></label>
+        <label class="cb-item"><input type="checkbox" name="f_staff" value="川端"><span>川端</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>ランク</label>
+      <div class="rank-group">
+        <label class="rank-item"><input type="radio" name="f_rank" value="A"><span>A</span></label>
+        <label class="rank-item"><input type="radio" name="f_rank" value="B"><span>B</span></label>
+        <label class="rank-item"><input type="radio" name="f_rank" value="C"><span>C</span></label>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top:16px;">名刺情報</div>
+    <div class="field"><label>会社名</label><input type="text" id="f_company" oninput="persist()"></div>
+    <div class="field"><label>部署</label><input type="text" id="f_department" oninput="persist()"></div>
+    <div class="field"><label>氏名</label><input type="text" id="f_name" oninput="persist()"></div>
+    <div class="field"><label>電話</label><input type="tel" id="f_phone" oninput="persist()"></div>
+    <div class="field"><label>メール</label><input type="email" id="f_email" oninput="persist()"></div>
+  </div>
+
+  <!-- Q1 -->
+  <div class="card" id="q1Card" style="display:none;">
+    <div class="card-lbl">Q1｜開発・関わっている製品</div>
+    <div class="cb-group">
+      <label class="cb-item"><input type="checkbox" name="q1" value="産業用ロボット・協働ロボット" onchange="persist()"><span>産業用ロボット・協働ロボット</span></label>
+      <label class="cb-item"><input type="checkbox" name="q1" value="物流・マテハン機器" onchange="persist()"><span>物流・マテハン機器</span></label>
+      <label class="cb-item"><input type="checkbox" name="q1" value="建設・インフラ機器" onchange="persist()"><span>建設・インフラ機器</span></label>
+      <label class="cb-item"><input type="checkbox" name="q1" value="医療・介護機器" onchange="persist()"><span>医療・介護機器</span></label>
+      <label class="cb-item"><input type="checkbox" name="q1" value="電子機器・制御ユニット" onchange="persist()"><span>電子機器・制御ユニット</span></label>
+      <label class="cb-item"><input type="checkbox" name="q1" value="一般工業製品・装置部品" onchange="persist()"><span>一般工業製品・装置部品</span></label>
+      <label class="cb-item"><input type="checkbox" name="q1" value="消費財・家電製品" onchange="persist()"><span>消費財・家電製品</span></label>
+    </div>
+    <div class="field" style="margin-top:10px;"><label>その他</label><input type="text" id="f_q1_other" oninput="persist()"></div>
+  </div>
+
+  <!-- Q2 -->
+  <div class="card" id="q2Card" style="display:none;">
+    <div class="card-lbl">Q2｜ご担当の内容</div>
+    <div class="cb-group">
+      <label class="cb-item"><input type="checkbox" name="q2" value="ハードウェア設計・開発" onchange="persist()"><span>ハードウェア設計・開発</span></label>
+      <label class="cb-item"><input type="checkbox" name="q2" value="ソフトウェア・制御" onchange="persist()"><span>ソフトウェア・制御</span></label>
+      <label class="cb-item"><input type="checkbox" name="q2" value="システムインテグレーション" onchange="persist()"><span>システムインテグレーション</span></label>
+      <label class="cb-item"><input type="checkbox" name="q2" value="製造・生産技術" onchange="persist()"><span>製造・生産技術</span></label>
+      <label class="cb-item"><input type="checkbox" name="q2" value="購買・調達" onchange="persist()"><span>購買・調達</span></label>
+    </div>
+    <div class="field" style="margin-top:10px;"><label>その他</label><input type="text" id="f_q2_other" oninput="persist()"></div>
+  </div>
+
+  <!-- Q3 -->
+  <div class="card" id="q3Card" style="display:none;">
+    <div class="card-lbl">Q3｜お困りのこと・ご興味</div>
+    <div class="cb-group">
+      <label class="cb-item"><input type="checkbox" name="q3" value="外装・筐体・カバーの試作" onchange="persist()"><span>外装・筐体・カバーの試作</span></label>
+      <label class="cb-item"><input type="checkbox" name="q3" value="機構部品の試作（少量・短納期）" onchange="persist()"><span>機構部品の試作（少量・短納期）</span></label>
+      <label class="cb-item"><input type="checkbox" name="q3" value="材質・素材選定（強度・難燃・軽量化）" onchange="persist()"><span>材質・素材選定</span></label>
+      <label class="cb-item"><input type="checkbox" name="q3" value="外観デザイン・工業デザイン" onchange="persist()"><span>外観デザイン・工業デザイン</span></label>
+      <label class="cb-item"><input type="checkbox" name="q3" value="3Dモデリング・設計支援" onchange="persist()"><span>3Dモデリング・設計支援</span></label>
+      <label class="cb-item"><input type="checkbox" name="q3" value="CG・レンダリング・動画制作" onchange="persist()"><span>CG・レンダリング・動画制作</span></label>
+      <label class="cb-item"><input type="checkbox" name="q3" value="量産前の検証サンプル" onchange="persist()"><span>量産前の検証サンプル</span></label>
+      <label class="cb-item"><input type="checkbox" name="q3" value="コスト削減・外注先の見直し" onchange="persist()"><span>コスト削減・外注先の見直し</span></label>
+    </div>
+    <div class="field" style="margin-top:10px;"><label>その他</label><input type="text" id="f_q3_other" oninput="persist()"></div>
+  </div>
+
+  <!-- Q4 -->
+  <div class="card" id="q4Card" style="display:none;">
+    <div class="card-lbl">Q4｜開発フェーズ</div>
+    <div class="cb-group">
+      <label class="cb-item"><input type="checkbox" name="q4" value="研究・構想段階" onchange="persist()"><span>研究・構想段階</span></label>
+      <label class="cb-item"><input type="checkbox" name="q4" value="試作・開発中" onchange="persist()"><span>試作・開発中</span></label>
+      <label class="cb-item"><input type="checkbox" name="q4" value="量産前検証" onchange="persist()"><span>量産前検証</span></label>
+      <label class="cb-item"><input type="checkbox" name="q4" value="量産済み" onchange="persist()"><span>量産済み</span></label>
+    </div>
+  </div>
+
+  <!-- Q5 -->
+  <div class="card" id="q5Card" style="display:none;">
+    <div class="card-lbl">Q5｜具体的な案件</div>
+    <div class="cb-group">
+      <label class="cb-item"><input type="checkbox" name="q5" value="案件あり" onchange="persist()"><span>案件あり</span></label>
+      <label class="cb-item"><input type="checkbox" name="q5" value="現時点ではなし" onchange="persist()"><span>現時点ではなし</span></label>
+    </div>
+  </div>
+
+  <!-- Q6 -->
+  <div class="card" id="q6Card" style="display:none;">
+    <div class="card-lbl">Q6｜工場見学</div>
+    <div class="cb-group">
+      <label class="cb-item"><input type="checkbox" name="q6" value="希望する" onchange="persist()"><span>希望する</span></label>
+      <label class="cb-item"><input type="checkbox" name="q6" value="不要" onchange="persist()"><span>不要</span></label>
+    </div>
+    <div class="field" style="margin-top:10px;"><label>希望時期</label><input type="text" id="f_q6_visit_time" placeholder="例：来月・12月中旬" oninput="persist()"></div>
+  </div>
+
+  <!-- 備考・まとめ -->
+  <div class="card" id="memoCard" style="display:none;">
+    <div class="card-lbl">備考</div>
+    <div class="field"><textarea id="f_memo" rows="3" placeholder="口頭で聞いた内容など" oninput="persist()"></textarea></div>
+
+    <div class="card-lbl" style="margin-top:14px;">AIまとめ</div>
+    <button class="btn btn-green" onclick="generateLocalSummary()">📝 内容まとめを生成</button>
+    <div class="summary-box" id="f_summary" contenteditable="true" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- 送信 -->
+  <div id="submitSection" style="display:none; margin-top:4px;">
+    <button class="btn btn-blue" id="submitBtn" onclick="submitData()">📤 スプレッドシートに送信</button>
+    <button class="btn btn-outline" style="margin-top:10px;" onclick="resetForm()">🔄 次の来場者へリセット</button>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ── 設定 ──────────────────────────────────────────────
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxbtBGE5keqaxNAUdzFgEZEKiyxD-1RcaqUqKpHMYZsChTMViDcq5tNMRTxdVQtcl4M/exec';
+const MODELS  = ['gemini-1.5-flash','gemini-1.5-pro','gemini-2.0-flash','gemini-2.5-flash'];
+const LS_KEY  = 'hearing_form_v3';
+const LS_API  = 'gemini_api_key';
+
+// ── 初期化 ────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem(LS_API);
+  if (saved) {
+    document.getElementById('apiKeyInput').value = saved;
+    document.getElementById('keyStatus').textContent = '✅ APIキー保存済み';
+  }
+  loadForm();
+});
+
+function saveKey() {
+  const v = document.getElementById('apiKeyInput').value.trim();
+  if (!v) return;
+  localStorage.setItem(LS_API, v);
+  document.getElementById('keyStatus').textContent = '✅ 保存しました';
+}
+
+// ── 画像処理 ──────────────────────────────────────────
+let currentBase64 = null;
+let currentMime   = 'image/jpeg';
+
+function handleFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const MAX = 1600;
+      let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) {
+        const r = Math.min(MAX/w, MAX/h);
+        w = Math.round(w*r); h = Math.round(h*r);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      currentBase64 = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+      currentMime   = 'image/jpeg';
+      document.getElementById('previewImg').src = canvas.toDataURL('image/jpeg', 0.85);
+      document.getElementById('previewWrap').style.display = 'block';
+      document.getElementById('readBtn').disabled = false;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearImage() {
+  currentBase64 = null;
+  document.getElementById('previewWrap').style.display = 'none';
+  document.getElementById('previewImg').src = '';
+  document.getElementById('readBtn').disabled = true;
+  document.getElementById('fileInput').value = '';
+}
+
+// ── AI読取 ───────────────────────────────────────────
+async function readImage() {
+  const apiKey = localStorage.getItem(LS_API);
+  if (!apiKey) { showSt('error','⚠️ APIキーを設定してください'); return; }
+  if (!currentBase64) { showSt('error','⚠️ 画像を選択してください'); return; }
+
+  showSt('loading','🤖 AIが読み取り中...');
+  document.getElementById('readBtn').disabled = true;
+
+  const prompt = `このヒアリングシートの画像を読み取り、以下のJSONを返してください。
+
+【最重要】画像の左上エリアに名刺が貼付されています。名刺の文字（会社名・部署・氏名・電話番号・メールアドレス）を必ず全て読み取ってcompany/department/name/phone/emailに入れてください。名刺が見当たらない場合は空文字にしてください。
+
+チェックボックスはチェックが入っている項目のみ配列に含めてください。
+
+{
+  "company": "会社名",
+  "department": "部署名",
+  "name": "氏名",
+  "phone": "電話番号",
+  "email": "メールアドレス",
+  "q1": ["チェック済み項目"],
+  "q1_other": "その他記載",
+  "q2": ["チェック済み項目"],
+  "q2_other": "その他記載",
+  "q3": ["チェック済み項目"],
+  "q3_other": "その他記載",
+  "q4": ["チェック済み項目"],
+  "q5": ["チェック済み項目"],
+  "q6": ["チェック済み項目"],
+  "q6_visit_time": "希望時期",
+  "memo": "備考欄の内容"
+}
+
+JSONのみ返してください。マークダウンや説明文は不要です。`;
+
+  let lastError = '';
+  for (const model of MODELS) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [
+              { text: prompt },
+              { inline_data: { mime_type: currentMime, data: currentBase64 } }
+            ]}]
+          })
+        }
+      );
+      if (!res.ok) { lastError = `${model}: HTTP ${res.status}`; continue; }
+      const json = await res.json();
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const match = text.match(/\{[\s\S]*\}/);
+      if (!match) { lastError = `${model}: JSON解析失敗`; continue; }
+      const data = JSON.parse(match[0]);
+      fill(data);
+      showCards(true);
+      showSt('success', `✅ 読み取り完了（${model}）`);
+      document.getElementById('readBtn').disabled = false;
+      return;
+    } catch(e) { lastError = `${model}: ${e.message}`; }
+  }
+  showSt('error', '❌ 読み取り失敗: ' + lastError);
+  document.getElementById('readBtn').disabled = false;
+}
+
+// ── 手入力モード ──────────────────────────────────────
+function toggleManual() {
+  const s = document.getElementById('formSection');
+  const visible = s.style.display !== 'none';
+  if (visible) {
+    showCards(false);
+  } else {
+    showCards(true);
+  }
+}
+
+function showCards(show) {
+  const ids = ['formSection','q1Card','q2Card','q3Card','q4Card','q5Card','q6Card','memoCard','submitSection'];
+  ids.forEach(id => document.getElementById(id).style.display = show ? 'block' : 'none');
+}
+
+// ── フォーム操作 ──────────────────────────────────────
+function fill(d) {
+  if (d.company)    document.getElementById('f_company').value    = d.company;
+  if (d.department) document.getElementById('f_department').value = d.department;
+  if (d.name)       document.getElementById('f_name').value       = d.name;
+  if (d.phone)      document.getElementById('f_phone').value      = d.phone;
+  if (d.email)      document.getElementById('f_email').value      = d.email;
+  if (d.q1_other)   document.getElementById('f_q1_other').value   = d.q1_other;
+  if (d.q2_other)   document.getElementById('f_q2_other').value   = d.q2_other;
+  if (d.q3_other)   document.getElementById('f_q3_other').value   = d.q3_other;
+  if (d.q6_visit_time) document.getElementById('f_q6_visit_time').value = d.q6_visit_time;
+  if (d.memo)       document.getElementById('f_memo').value       = d.memo;
+  ['q1','q2','q3','q4','q5','q6'].forEach(key => {
+    if (d[key]) setChecked(key, Array.isArray(d[key]) ? d[key] : [d[key]]);
+  });
+  persist();
+}
+
+function getChecked(name) {
+  return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(c => c.value);
+}
+function setChecked(name, values) {
+  document.querySelectorAll(`input[name="${name}"]`).forEach(cb => {
+    cb.checked = values.some(v => cb.value === v || cb.value.includes(v) || v.includes(cb.value));
+  });
+}
+function getRadio(name) {
+  const el = document.querySelector(`input[name="${name}"]:checked`);
+  return el ? el.value : '';
+}
+function setRadio(name, value) {
+  const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
+  if (el) el.checked = true;
+}
+
+// ── 永続化（localStorage） ────────────────────────────
+function persist() {
+  try {
+    const d = collectRaw();
+    localStorage.setItem(LS_KEY, JSON.stringify(d));
+  } catch(e) {}
+}
+
+function loadForm() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.date) document.getElementById('f_date').value = d.date;
+    if (d.staff) setChecked('f_staff', d.staff.split('、').filter(Boolean));
+    if (d.rank)  setRadio('f_rank', d.rank);
+    fill(d);
+    if (d.summary) document.getElementById('f_summary').textContent = d.summary;
+    // 保存データがあればフォームを表示
+    if (d.company || d.name || d.q1) showCards(true);
+  } catch(e) {}
+}
+
+function collectRaw() {
+  return {
+    date:       document.getElementById('f_date').value,
+    staff:      getChecked('f_staff').join('、'),
+    rank:       getRadio('f_rank'),
+    company:    document.getElementById('f_company').value.trim(),
+    department: document.getElementById('f_department').value.trim(),
+    name:       document.getElementById('f_name').value.trim(),
+    phone:      document.getElementById('f_phone').value.trim(),
+    email:      document.getElementById('f_email').value.trim(),
+    q1:         getChecked('q1').join('、'),
+    q1_other:   document.getElementById('f_q1_other').value.trim(),
+    q2:         getChecked('q2').join('、'),
+    q2_other:   document.getElementById('f_q2_other').value.trim(),
+    q3:         getChecked('q3').join('、'),
+    q3_other:   document.getElementById('f_q3_other').value.trim(),
+    q4:         getChecked('q4').join('、'),
+    q5:         getChecked('q5').join('、'),
+    q6:         getChecked('q6').join('、'),
+    q6_visit_time: document.getElementById('f_q6_visit_time').value.trim(),
+    memo:       document.getElementById('f_memo').value.trim(),
+    summary:    document.getElementById('f_summary').textContent.trim(),
+  };
+}
+
+function collect() {
+  const d = collectRaw();
+  return {
+    _sentAt:       new Date().toLocaleString('ja-JP'),
+    date:          d.date,
+    rank:          d.rank,
+    staff:         d.staff,
+    company:       d.company,
+    department:    d.department,
+    name:          d.name,
+    phone:         d.phone,
+    email:         d.email,
+    exhibition:    'ロボネクスト',
+    q1:            d.q1,
+    q1_other:      d.q1_other,
+    q2:            d.q2,
+    q2_other:      d.q2_other,
+    q3:            d.q3,
+    q3_other:      d.q3_other,
+    q4:            d.q4,
+    q5:            d.q5,
+    q6:            d.q6,
+    q6_visit_time: d.q6_visit_time,
+    memo:          d.memo,
+    summary:       d.summary,
+  };
+}
+
+// ── AIまとめ（API不使用） ─────────────────────────────
+function generateLocalSummary() {
+  const d = collectRaw();
+  const lines = [];
+  if (d.rank) lines.push(`ランク：${d.rank}`);
+  if (d.company || d.name) lines.push(`【顧客】${[d.company, d.name].filter(Boolean).join('　')}`);
+  if (d.q1) lines.push(`【製品】${d.q1}${d.q1_other ? '・'+d.q1_other : ''}`);
+  if (d.q2) lines.push(`【担当】${d.q2}${d.q2_other ? '・'+d.q2_other : ''}`);
+  if (d.q3) lines.push(`【ニーズ】${d.q3}${d.q3_other ? '・'+d.q3_other : ''}`);
+  if (d.q4) lines.push(`【フェーズ】${d.q4}`);
+  if (d.q5) lines.push(`【案件】${d.q5}`);
+  if (d.q6) lines.push(`【工場見学】${d.q6}${d.q6_visit_time ? '（'+d.q6_visit_time+'）':''}`);
+  if (d.memo) lines.push(`【備考】${d.memo}`);
+  const summary = lines.join('\n') || '（未入力）';
+  document.getElementById('f_summary').textContent = summary;
+  persist();
+}
+
+// ── 送信 ─────────────────────────────────────────────
+async function submitData() {
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  showSt('loading','スプレッドシートに送信中...');
+  const payload = collect();
+  try {
+    await fetch(GAS_URL, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    showSt('success','✅ 送信完了！');
+  } catch(e) {
+    showSt('error','❌ 送信エラー: ' + e.message);
+  }
+  btn.disabled = false;
+}
+
+// ── リセット ──────────────────────────────────────────
+function resetForm() {
+  // 日付・対応者・ランクは維持、顧客情報・Q・備考・まとめのみクリア
+  ['f_company','f_department','f_name','f_phone','f_email',
+   'f_q1_other','f_q2_other','f_q3_other','f_q6_visit_time','f_memo'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('f_summary').textContent = '';
+  ['q1','q2','q3','q4','q5','q6'].forEach(name => {
+    document.querySelectorAll(`input[name="${name}"]`).forEach(cb => cb.checked = false);
+  });
+  document.querySelectorAll('input[name="f_rank"]').forEach(r => r.checked = false);
+  clearImage();
+  showSt('success','✅ リセット完了。日付・対応者は維持しています。');
+  persist();
+}
+
+// ── UI共通 ────────────────────────────────────────────
+function showSt(type, msg) {
+  const box = document.getElementById('statusBox');
+  const sp  = document.getElementById('statusSpinner');
+  box.className = `status ${type}`;
+  document.getElementById('statusMsg').textContent = msg;
+  sp.style.display = type === 'loading' ? 'block' : 'none';
+}
+
+// チェックボックスの変更を永続化
+document.addEventListener('change', e => {
+  if (e.target.type === 'checkbox' || e.target.type === 'radio') persist();
+});
+</script>
+</body>
+</html>
