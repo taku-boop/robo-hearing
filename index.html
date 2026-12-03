@@ -569,7 +569,7 @@ async function submitData() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    showModal(d.company, d.name);
+    showModal(payload.company, payload.name);
   } catch(e) {
     showSt('error','❌ 送信エラー: ' + e.message);
   }
